@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  # Base de datos PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: andesfin-db
+    environment:
+      POSTGRES_USER: andesfin
+      POSTGRES_PASSWORD: andesfin123
+      POSTGRES_DB: andesfin_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/scripts:/docker-entrypoint-initdb.d
+    networks:
+      - andesfin-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U andesfin"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Aplicación Backend
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: andesfin-api
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: andesfin
+      DB_PASSWORD: andesfin123
+      DB_DATABASE: andesfin_db
+      PORT: 3000
+      NODE_ENV: development
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - andesfin-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  andesfin-network:
+    driver: bridge
